@@ -4,11 +4,17 @@
 
 ## 给新 agent 的一行提示词
 
-把下面整行发给支持子 agent 和本机终端的 Codex。最后一句可以换成你想玩的章节和停点。
+在新的管理聊天中发送这一句：
 
-> 请在本机克隆或复用 https://github.com/k-irona/Theta_AI_Play ，阅读仓库的 AI协助指南.md，按指南搭建环境并打开 HUD；你当管理 agent，另开一个玩家子 agent 后台玩《茜塔与世界线悖论》，把指令、双方公开交互和游戏信息同步到 HUD。使用我已选好的测试存档，从当前位置尽量多解本章谜题，到本章出口前停下。
+> 请克隆或复用 https://github.com/k-irona/Theta_AI_Play，按 AGENTS.md 担任 Main，搭建环境、打开 HUD、绑定一个新的 Player 并准备 OBS，等我逐轮指定游玩和录制的起点、目标与停点。
 
-**需要准备** Windows、Steam 正版游戏、Git、带 tkinter 和 venv 的 Python 3.10+，以及能启动子 agent 的 Codex。本项目在游戏 1.1.4 和本机 Game Agent API v1 上实测。使用已有 Codex 登录；仓库不保存账号凭据。游戏在标题画面时，需要先选对测试存档并进入。游戏会按正常规则保存进度。
+第一次开局时，在标题画面选择存档并按播放。Main 核对起点，创建并绑定 Player，准备好 HUD 和 OBS 后待命。随后直接给出本轮指令，例如：
+
+> 从序章起始点开始游玩并录制，完成序章全部关卡，进入第一章后停在入口，停止录制并向我报告。
+
+Player 在终点冻结、结片并向 Main 回报。Main 核对结果后给你录像链接，等下一轮。你也可以分别指定游玩和录制边界，例如「先从当前位置走到指定入口，到入口后才开录」。
+
+**正式录制环境**：Windows 11、Steam 正版游戏、Git、带 tkinter 和 venv 的 Python 3.10+、OBS Studio（含 obs-websocket v5），以及支持本机终端和子 agent 的管理端。实测使用游戏 1.1.4、Game Agent API v1 和 OBS Studio 31。
 
 ## 你能在 HUD 里看到什么
 
@@ -35,6 +41,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Setup.ps1
 ```
 
 第一条安装依赖并做离线检查；第二条启动或连接游戏并打开 HUD。默认端口为 8765，可用 `-Port` 修改。已有游戏若未开启桥接，先正常保存退出，再运行启动器。需要绑定指定管理聊天时，向 Setup.ps1 传入 `-ThreadId <实际对话 UUID>`。日常协作使用上面的一行提示词；另有 `Play-With-Codex.cmd` 可单独启动交互式 CLI 玩家，同一游戏仅使用一个玩家。
+
+### 思考时冻结游戏（Windows 11）
+
+在稳定回合启动 `freeze_player.py serve`。控制器只连接该端口对应的本机《茜塔》进程，持有独占输入锁。它在最后一次动作结算、连续两次棋盘观测一致后冻结整个进程。HUD 和玩家此时读取最后的稳定快照。冻结期间游戏内的 API 线程也会暂停；直接请求原始 HTTP 端口须等恢复后才有响应。使用仓库客户端查看当前棋盘与公开消息。
+
+在另一个终端中用 `freeze_player.py status` 查看起点哈希，用 `freeze_player.py batch --expected-hash <哈希> up right` 提交计划好的动作（此处动作仅作格式示例）。每个动作均核对可用输入和回执，模式变化、转场或通关后提前结束该批。执行完毕自动回到思考冻结。读取回执出错时先查动作日志，核对实际停点。控制器无法取得稳定棋盘时会退出，让游戏继续运行。
+
+`freeze_player.py off` 解除冻结并交回输入控制，可在下一次思考停点使用。关闭控制器进程也会释放它持有的 Windows 冻结句柄。游戏运行时文件和存档格式无需修改。每条命令均从仓库目录使用 `.\.venv\Scripts\python.exe -X utf8` 启动；自定义端口时把 `--port <端口>` 放在子命令之前。
+
+**只录解冻时段（含 HUD）**：从仓库根目录用虚拟环境 Python 运行 `obs_recorder.py`，它基于本机安装的 OBS Studio 创建独立的便携配置，使用本机鉴权连接。多轮录制用 `freeze_player.py serve --record-hud --standby` 待命。在开录点用 `freeze_player.py record --expected-hash <当前哈希>` 启用本轮录制。HUD 以 1920×1080、60 fps 录制到 `local/recordings/`。结束时运行 `freeze_player.py finish` 可结片、关闭本轮录制并继续冻结；`off` 可结束模式并恢复手动游玩。每批的公开说明、自动过场和录制边界见 [AGENTS.md 的思考冻结模式](AGENTS.md#思考冻结模式)。
 
 **TAS 与复盘**：`theta.py --help` 列出读状态、逐步操作、历史、脚本执行、回放和导出命令。录制按实际动作存入 `runs/`；`export` 可将连续日志转为带棋盘摘要校验的 movie。手动输入或换存档可能使回放起点不匹配。探究方法与选关原则见 [玩家手册](player_guide.md)。
 

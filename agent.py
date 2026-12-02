@@ -14,9 +14,9 @@ from theta import Client, GameError, ROOT
 
 PROMPT = ("使用 theta 的 observe、board、step 和 history 在当前测试存档解谜。"
           "先观察；每次 step 传入最新 board_hash，按 ui.accepts 选择合法动作。"
-          "按章节推进，具体选关与回访原则见玩家手册。"
+          "第一阶段以通关为目标，星星留到游戏通关后收集。数字关全部按常规方法通关，只有部分字母关需要特殊过法。工作流程见 AGENTS.md，选关与回访经验见游戏知识库。"
           "用 narrate 给观众详细的中文现场解说。进入新关、试验前、结果与预期不同、改变目标或通关时主动更新。以两到四句说明可见现象、这次要验证的目标、预期的可见变化，拿到回执再说明实际结果及下一步；明确区分推测与已验证的事实，普通重复移动可合并。"
-          "默认以当前章节通关为停点。")
+          "默认先完成本章全部数字关，根据通路和升章条件选择必须游玩的字母关，再进入下一章，在新章入口停止输入，等待进一步指示。用户另有停点时以用户指令为准。")
 
 
 def codex_command():
@@ -61,7 +61,8 @@ def main():
         bind_player(game.log_dir / session, started=time.time(), cwd=str(ROOT))
         subprocess.Popen([str(Path(sys.executable).with_name("pythonw.exe")),
                           str(ROOT / "hud.py"), "--port", str(args.port)])
-        command += ["-C", str(ROOT), args.prompt + "\n\n" + (ROOT / "player_guide.md").read_text(encoding="utf-8-sig")]
+        command += ["-C", str(ROOT), "\n\n".join([args.prompt, (ROOT / "AGENTS.md").read_text(encoding="utf-8-sig"),
+                                            (ROOT / "player_guide.md").read_text(encoding="utf-8-sig")])]
     return subprocess.call(command, env={**os.environ, "PYTHONUTF8": "1"})
 
 

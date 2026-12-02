@@ -48,8 +48,7 @@ def publish(client, role, message):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{time.time_ns()}-{uuid.uuid4().hex}.json"
     temp = path.with_suffix(".tmp")
-    label = {"manager": "管理 → 玩家", "reply": "玩家 → 管理", "player": "玩家解说"}[role]
-    temp.write_text(json.dumps({"role": role, "text": f"〔{label}〕{message}"}, ensure_ascii=False), encoding="utf-8")
+    temp.write_text(json.dumps({"role": role, "text": message}, ensure_ascii=False), encoding="utf-8")
     temp.replace(path)
 
 

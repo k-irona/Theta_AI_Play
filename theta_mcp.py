@@ -9,7 +9,7 @@ from mcp.types import ToolAnnotations
 
 from theta import Client, GameError, board_view, compact
 
-game = Client(int(os.environ.get("THETA_TAS_PORT", 8765)))
+game = Client(int(os.environ.get("THETA_TAS_PORT", 8765)), board_only=True)
 server = MCPServer("Theta TAS", instructions=(
     "Observe before acting. Read ui.accepts and board_hash. Each action is one "
     "normal game input. The game saves progress. After an uncertain outcome "
@@ -41,7 +41,7 @@ def narrate(message: str) -> dict:
 @tool
 def observe(full: bool = False) -> dict:
     """Read UI, accepted actions, all timelines and positions. Full includes terrain and properties."""
-    state = game.state()
+    state = game.state(full_events=full)
     return state if full else compact(state)
 
 

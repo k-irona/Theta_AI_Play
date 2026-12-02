@@ -116,13 +116,21 @@ def board_view(state, timeline_id=None):
 
 
 class Client:
-    def __init__(self, port=8765, log_dir=None):
+    def __init__(self, port=8765, log_dir=None, *, board_only=False):
+        self.board_only = board_only
         self.port = int(port)
         self.base = f"http://127.0.0.1:{self.port}/api/v1/"
         self.http = build_opener(ProxyHandler({}))
         self.log_dir = Path(log_dir or os.environ.get("THETA_TAS_LOG_DIR") or ROOT / "runs")
 
     def api(self, path, body=None):
+        from freeze_snapshot import frozen_record
+        try:
+            snapshot = frozen_record(self.port, path) if os.name == "nt" else None
+        except ValueError as error:
+            raise GameError(str(error)) from error
+        if snapshot is not None:
+            return snapshot
         data = None if body is None else encode(body).encode()
         req = Request(self.base + path, data=data, headers={"Content-Type": "application/json"})
         try:
@@ -133,7 +141,11 @@ class Client:
         except (URLError, OSError, ValueError) as exc:
             raise GameError(f"Game API unavailable at {self.base}: {exc}") from exc
 
-    def state(self):
+    def state(self, *, full_events=False):
+        # The bridge otherwise serializes its recent event ring on every board read.
+        # A future event cursor suppresses that payload, including on the first read.
+        if self.board_only and not full_events:
+            return self.api("state?after_event_id=2147483647")
         return self.api("state")
 
     def ready(self, timeout=12):
@@ -323,11 +335,11 @@ def main():
     ex.add_argument("--first", help="Inclusive first journal filename")
     ex.add_argument("--last", help="Inclusive last journal filename")
     args = parser.parse_args()
-    c = Client(args.port)
+    c = Client(args.port, board_only=True)
     if args.cmd in ("health", "describe"):
         result = c.api(args.cmd)
     elif args.cmd == "state":
-        state = c.state()
+        state = c.state(full_events=args.full)
         result = state if args.full else compact(state)
     elif args.cmd == "board":
         result = board_view(c.state(), args.timeline)
